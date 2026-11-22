@@ -158,23 +158,31 @@
     const target=complete?$('formWrap').querySelector('.analyze-btn'):_wz.steps[_wz.open][0];
     const box=!complete&&[...target.querySelectorAll('.chat-composer input:not([type=hidden]):not([type=checkbox]), .chat-composer textarea')].find(x=>x.offsetParent&&!x.disabled);
     if(box)box.focus({preventScroll:true});else{if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();(complete?target:target.querySelector('.chat-question p')||target).focus({preventScroll:true});}
-    reveal(60);
+    reveal(focusedInput()?320:80);
   }
-  // The only code that moves the page while answering. Other scroll helpers (keyboard lift, step-centering)
-  // each moved the page on their own and fought each other, so the conversation bounced up and down.
-  // The current question and its reply box end just above the keyboard or bottom bar, like a messenger.
-  const vv=window.visualViewport;let revealTimer=0,steppedAt=0;
-  function reveal(delay){steppedAt=Date.now();clearTimeout(revealTimer);revealTimer=setTimeout(()=>{
+  // Wait for the native keyboard/pan to settle, then expose the reply control, not the
+  // whole question. A tall question can never fit above a keyboard; centering it again
+  // hid the input and smooth-scroll animations kept fighting native focus scrolling.
+  const vv=window.visualViewport;let revealTimer=0;
+  function focusedInput(){const a=document.activeElement;return a&&$('formWrap')?.contains(a)&&a.matches('input:not([type=checkbox]):not([type=hidden]),textarea,select')?a:null;}
+  function reveal(delay){const editing=focusedInput();clearTimeout(revealTimer);revealTimer=setTimeout(()=>{
+    if(editing&&!focusedInput())return;
     const form=$('formWrap');if(!ready||!form||!form.offsetParent||!_wz.steps.length)return;
-    const target=complete?form.querySelector('.analyze-btn'):_wz.steps[_wz.open]?.[0];if(!target||!target.offsetParent)return;
+    const step=complete?form.querySelector('.analyze-btn'):_wz.steps[_wz.open]?.[0];if(!step||!step.offsetParent)return;
+    const active=focusedInput(),target=active?(active.closest('.chat-composer')||active):step;
     const top=vv?vv.offsetTop:0;let bottom=top+(vv?vv.height:innerHeight);
     const dock=document.querySelector('.nh-dock');if(dock&&getComputedStyle(dock).position==='fixed'&&getComputedStyle(dock).display!=='none'){const d=dock.getBoundingClientRect().top;if(d>top&&d<bottom)bottom=d;}
     const bar=form.querySelector('.chat-progress'),minTop=top+(bar?bar.offsetHeight:0)+12,r=target.getBoundingClientRect();
-    let delta=Math.max(0,r.bottom-(bottom-16));if(r.top-delta<minTop)delta=r.top-minTop; // already fully visible: stay still
-    if(Math.abs(delta)>4)window.scrollBy({top:delta,behavior:'smooth'});
+    let delta=0;
+    if(r.bottom>bottom-20)delta=r.bottom-(bottom-20);
+    else if(r.top<minTop)delta=r.top-minTop;
+    // Prefer the actual input when a multi-field composer itself exceeds the visible area.
+    if(active&&r.height>bottom-20-minTop){const a=active.getBoundingClientRect();delta=a.bottom>bottom-20?a.bottom-(bottom-20):a.top<minTop?a.top-minTop:0;}
+    if(Math.abs(delta)>4)window.scrollBy({top:delta,behavior:'instant'});
   },delay||0);}
-  // Keyboard opening or closing changes the visible height; settle once it has finished moving.
-  if(vv)vv.addEventListener('resize',()=>{const a=document.activeElement;if(ready&&((a&&$('formWrap')?.contains(a)&&a.matches('input,textarea'))||Date.now()-steppedAt<1200)){const t=steppedAt;reveal(160);steppedAt=t;}});
-  document.addEventListener('focusin',e=>{const form=$('formWrap');if(ready&&form?.classList.contains('input-chat')&&form.contains(e.target)&&e.target.matches('input,textarea')){const t=steppedAt;reveal(350);steppedAt=t;}});
+  // iOS also pans the visual viewport without resizing it. Recheck only while editing;
+  // keyboard dismissal must not pull an already visible question back up the screen.
+  if(vv)['resize','scroll'].forEach(event=>vv.addEventListener(event,()=>{if(ready&&focusedInput())reveal(240);}));
+  document.addEventListener('focusin',()=>{if(ready&&focusedInput())reveal(320);});
   window.InputChat={next,refresh:paint};
 })();
