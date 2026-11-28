@@ -71,13 +71,28 @@ function addressHTML(value){
   return skip?part:limitAddress(part,state);
  }).join('');}).join('');
 }
+// 계산형 풀이는 같은 문장 틀을 여러 달·여러 장에 다시 쓴다. 한 풀이 안에서 이미 나온 문장(15자 이상)은 뒤 문단에서 뺀다.
+// 문단(<p>)만 고치고, 목록·표·제목은 건드리지 않는다. 태그가 섞인 문장과 문단의 마지막 남은 문장은 그대로 둔다.
+const compactSentence=s=>s.replace(/<[^>]*>/g,'').replace(/[\s"'“”‘’]/g,'');
+function dedupeHTML(value){
+ const seen=new Set();
+ return String(value).replace(/(<(?:script|style|code|pre|textarea)\b[^>]*>[\s\S]*?<\/(?:script|style|code|pre|textarea)>)|(<p\b[^>]*>)([^<]*(?:<(?!\/?(?:p|div|ul|ol|li|table|section)\b)[^<]*)*)(<\/p>)/gi,(match,prot,open,body,close)=>{
+  if(prot)return match;
+  const parts=body.split(/(?<=[.!?])(\s+)/),keep=[];
+  for(let i=0;i<parts.length;i+=2){const sentence=parts[i],key=compactSentence(sentence);
+   if(key.length>=15&&!sentence.includes('<')&&seen.has(key))continue;
+   if(key.length>=15)seen.add(key);keep.push(sentence);}
+  if(!keep.join('').trim())return match;
+  return open+keep.join(' ')+close;
+ });
+}
 function text(value){if(typeof value!=='string')return value;let out=cleanText(value);for(const [from,to]of edits)out=out.split(from).join(to);return out;}
 function html(value){
  if(typeof value!=='string')return value;
  let skip=0;const edited=value.split(/(<!--[\s\S]*?-->|<[^>]*>)/g).map(part=>{
   if(part.startsWith('<')){if(/^<\/(?:script|style|code|pre|textarea)\b/i.test(part))skip=Math.max(0,skip-1);else if(/^<(?:script|style|code|pre|textarea)\b/i.test(part))skip++;return part;}
   return skip?part:text(part);
- }).join('');return headingsHTML(blocksHTML(addressHTML(edited)));
+ }).join('');return headingsHTML(blocksHTML(addressHTML(dedupeHTML(edited))));
 }
 function apply(root){
  if(!root?.ownerDocument)return;
@@ -87,5 +102,5 @@ function apply(root){
  for(const h of root.querySelectorAll('h1,h2,h3,h4,p,li,blockquote')){if(/^H[1-6]$/.test(h.tagName)&&appendixTitle(h.textContent)){const section=h.closest('section');if(section&&section!==root)section.remove();else h.remove();continue;}const next=headingHTML(h.innerHTML);if(next!==h.innerHTML)h.innerHTML=next;}
 }
 function install(scope,names){for(const name of names){const fn=scope[name];if(typeof fn!=='function'||fn.readingVoiceVersion)continue;const wrapped=function(...args){const result=fn.apply(this,args);if(typeof result==='string')return scope.ReadingVoice.html(result);if(args[0]?.nodeType===1)scope.ReadingVoice.apply(args[0]);return result;};wrapped.readingVoiceVersion=VERSION;scope[name]=wrapped;}}
-return {VERSION,limitAddress,addressHTML,text,cleanText,markdown,foreignScript,headingHTML,periodIssues,headingsHTML,html,apply,install};
+return {VERSION,dedupeHTML,limitAddress,addressHTML,text,cleanText,markdown,foreignScript,headingHTML,periodIssues,headingsHTML,html,apply,install};
 });

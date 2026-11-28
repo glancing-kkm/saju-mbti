@@ -307,8 +307,16 @@ function chapterIssues(section,report,plan,accepted={}){
 const INTERNAL_ID=/\b(?:natal|decade|year|month|zw|pair|name)(?:\.[A-Za-z0-9가-힣_-]+)+|\b(?:ledger|evidenceRefs?)\b/;
 const VAGUE=/(?:말|약속|관계|돈|일|마음|사람|생활)의 (?:결|모양|온도|색깔|무게|그릇|축)|(?:^|[\s(])결(?:이나|이|을|은|에|로)\s|을 거쳐 (?:손에 )?들어오는|흐름으로 읽(?:힙니다|혀요)|힘의 (?:축|작용)|무게(?:중심|가 실리)/;
 const STYLE_FIX="본문에서 자료 ID(natal.relations 같은 것)와 영어 단어를 빼세요. '약속의 모양', '말의 결', '일과 책임을 거쳐 손에 들어오는 흐름'처럼 뜻이 바로 안 잡히는 비유는 '약속을 잘 지키는 사람인지 먼저 봅니다', '맡은 일을 해내고 받는 월급 같은 돈이 잘 맞습니다'처럼 누구나 한 번에 알아듣는 말로 바꾸세요.";
-function wordingIssues(body){
+const JARGON_FIX="본문에서 명리 용어 이름(정관·편관·정재·편인 같은 십성, 월지·일지·시지·연지·월간 같은 자리, 자형·원진·반합 같은 관계)을 빼고 뜻으로 바꿔 쓰세요. 예: '월지와 일지에 편인이 반복돼' → '혼자 생각을 정리하는 성향이 태어난 달과 배우자 자리에 겹쳐 있어'. 용어와 글자는 basis 목록에만 적으세요. 결론과 근거, 연도·나이는 그대로 두세요.";
+function styleFix(issues){return issues.includes('jargon')?(issues.length>1?JARGON_FIX+' '+STYLE_FIX:JARGON_FIX):STYLE_FIX;}
+// AGENTS.md §0-3: 한 풀이의 전문용어는 3개까지. 십성·자리·관계 이름은 장마다 근거 상자(basis)에 두고 본문은 뜻으로 쓴다.
+// 장 하나에 이 목록의 용어가 3종 이상 나오면 한 번 다시 쓰게 한다(두 번째 응답은 그대로 받는다).
+// '대운'·'세운'·'일간'은 §0이 허용한 기본 용어라 세지 않는다. 한 글자 관계 이름(충·합·형·파·해)은 일상어와 겹쳐 세지 않는다.
+const JARGON=/정재|편재|정관|편관|정인|편인|식신|상관|비견|겁재|식상|재성|관성|인성|비겁|십성|십신|월지|일지|시지|연지|년지|월간|연간|원국|명식|자형|원진|반합|삼합|육합|방합|지장간|천간|신살|격국|용신|희신|기신|투출|통근/g;
+function jargonTerms(body){return unique(String(body||'').match(JARGON)||[]);}
+function wordingIssues(body,kind){
  const t=String(body||''),issues=[];if(!/[가-힣]/.test(t))return issues;
+ if(kind!=='chart'&&jargonTerms(t).length>=3)issues.push('jargon'); // 원국 안내 장은 사주판을 설명하는 장이라 제외
  if(/[\u0400-\u052f\u0590-\u08ff\u0900-\u0dff\u0e00-\u0eff]/.test(t))issues.push('foreign_script');
  if(INTERNAL_ID.test(t)||/[A-Za-z]{4,}/.test(t.replace(/\bMBTI\b/g,'')))issues.push('internal_or_english_word');
  if(VAGUE.test(t))issues.push('vague_metaphor');
@@ -513,7 +521,7 @@ function repairInstruction(issues,report){
  if(issues.includes('wrong_natal_claim'))instructions.push('원국 자리와 글자가 달랐습니다. '+report.ledger.filter(s=>/^natal\.(year|month|day|hour)\.(stem|branch)$/.test(s.id)).map(s=>s.label+': '+s.value.glyph).join(', ')+' — 이 원본만 따르며 없는 시주를 만들지 마세요.');
  if(issues.includes('unsupported_year')||issues.includes('missing_year_evidence'))instructions.push('이 장에 배정한 evidenceRefs의 연도만 사용하고, 본문에 언급한 연도의 실제 근거 ID를 응답 evidenceRefs에 반드시 포함하세요. 다른 장의 연도나 출생연도를 추측해 추가하지 말고, 지정된 연도 해설은 빠뜨리지 마세요.');
  if(issues.includes('repeated_explanation'))instructions.push('다른 장과 같은 문장을 빼고 이 장에서 새롭게 답할 이유와 조건만 설명하세요.');
- instructions.push('실제 ledger와 배정된 판단의 이유 및 조건별 차이를 본문에 설명하세요.');return instructions.join(' ');
+ instructions.push('실제 ledger와 배정된 판단의 이유 및 조건별 차이를 본문에 쉬운 말로 설명하세요. 십성·자리·관계 이름은 basis에만 적으세요.');return instructions.join(' ');
 }
 async function authorCore(report,opts={}){
  const started=performance.now(),policy=execution(report,opts),fingerprint=reportFingerprint(report),storageKey=cacheKey(report)+(opts.kind==='report-tpl'?':pdf':'');
@@ -528,7 +536,7 @@ async function authorCore(report,opts={}){
   if(!plan)throw reportError('PLAN_VALIDATION','보고서 전체의 해석 방향을 다시 정리해야 해요.');state.plan=plan;save();
  }else state.plan=plan;
  // 예전에 저장된 장도 독자 말 기준을 한 번 거친다. 다시 쓴 뒤 받아들인 장(styleChecked)은 또 요청하지 않는다.
- for(const [id,value]of Object.entries(state.accepted))if(chapterIssues(value,report,plan).length||(!value.styleChecked&&wordingIssues((value.paragraphs||[]).join(' ')).length))delete state.accepted[id];
+ for(const [id,value]of Object.entries(state.accepted))if(chapterIssues(value,report,plan).length||(!value.styleChecked&&wordingIssues((value.paragraphs||[]).join(' '),report.chapters.find(c=>c.id===id)?.kind).length))delete state.accepted[id];
  notify();
  state.complete=report.chapters.every(c=>!!state.accepted[c.id]);
  const missing=report.chapters.filter(c=>!state.accepted[c.id]),groups=[];for(let i=0;i<missing.length;i+=policy.batch)groups.push(missing.slice(i,i+policy.batch));
@@ -541,7 +549,7 @@ async function authorCore(report,opts={}){
    const parts=attempt&&remaining.length>2?[remaining.slice(0,2),remaining.slice(2)]:[remaining];
    for(const part of parts){if(fatal)break;
     try{const out=await request(report,'chapters',plan,part,feedback,opts);feedback=[];
-     for(const c of part){const section=editDuplicateSentences(normalizeSection(out.sections?.find(x=>x.id===c.id),report,plan),state.accepted,report),hard=chapterIssues(section,report,plan,state.accepted),issues=hard.length||attempt?hard:wordingIssues(section.paragraphs.join(' '));if(!issues.length){if(attempt)section.styleChecked=true;state.accepted[c.id]=section;save();notify();}else{feedback.push({id:c.id,issues,instruction:hard.includes('foreign_script')?'요청한 장의 외국 문자나 외국어 단어를 문맥에 맞는 한국어로 바꾸고 원래 근거와 결론을 유지하세요.':hard.length?repairInstruction(hard,report):STYLE_FIX});diagnostic(report,'chapter_rejected',{id:c.id,issues,attempt:attempt+1,paragraphs:section?.paragraphs?.length||0,chars:(section?.paragraphs||[]).filter(p=>typeof p==='string').join('').length});}}
+     for(const c of part){const section=editDuplicateSentences(normalizeSection(out.sections?.find(x=>x.id===c.id),report,plan),state.accepted,report),hard=chapterIssues(section,report,plan,state.accepted),issues=hard.length||attempt?hard:wordingIssues(section.paragraphs.join(' '),c.kind);if(!issues.length){if(attempt)section.styleChecked=true;state.accepted[c.id]=section;save();notify();}else{feedback.push({id:c.id,issues,instruction:hard.includes('foreign_script')?'요청한 장의 외국 문자나 외국어 단어를 문맥에 맞는 한국어로 바꾸고 원래 근거와 결론을 유지하세요.':hard.length?repairInstruction(hard,report):styleFix(issues)});diagnostic(report,'chapter_rejected',{id:c.id,issues,attempt:attempt+1,paragraphs:section?.paragraphs?.length||0,chars:(section?.paragraphs||[]).filter(p=>typeof p==='string').join('').length});}}
     }catch(e){lastError=e;if(e.permanent){fatal=e;break;}feedback=[{issues:[e.code||'NETWORK'],instruction:'요청한 장만 완결된 JSON으로 반환하세요.'}];diagnostic(report,'retry',{phase:'chapters',code:e.code||'NETWORK',attempt:attempt+1});}
    }
   }

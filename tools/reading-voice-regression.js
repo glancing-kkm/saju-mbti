@@ -5,6 +5,9 @@ const guarded='2030년 자료는 계산하지 않았어요. 실제 이별이 있
 assert.equal(V.text(guarded),guarded);assert.equal(V.text(V.text('확인할 필요가 있어요.')),V.text('확인할 필요가 있어요.'));
 const html='<p data-note="확인할 필요가 있어요">확인할 필요가 있어요.</p><script>"확인할 필요가 있어요"</script><style>.x{content:"확인할 필요가 있어요"}</style><code>확인할 필요가 있어요</code>';
 const edited=V.html(html);assert(edited.includes('data-note="확인할 필요가 있어요"'));assert(edited.includes('>확인하세요.</p>'));assert(edited.includes('<script>"확인할 필요가 있어요"</script>'));assert(edited.includes('<code>확인할 필요가 있어요</code>'));
+// 한 풀이 안에서 이미 나온 문장은 뒤 문단에서 뺀다. 목록·태그가 섞인 문장·문단의 유일한 문장은 남긴다.
+const repeated='<p>사람 사이에 마찰이 생기기 쉬워요. 감정이 올라오면 하루 뒤에 답하세요.</p><ul><li>사람 사이에 마찰이 생기기 쉬워요.</li></ul><p>좋은 달이에요. 사람 사이에 마찰이 생기기 쉬워요.</p><p>사람 사이에 마찰이 생기기 쉬워요.</p>';
+assert.equal(V.dedupeHTML(repeated),'<p>사람 사이에 마찰이 생기기 쉬워요. 감정이 올라오면 하루 뒤에 답하세요.</p><ul><li>사람 사이에 마찰이 생기기 쉬워요.</li></ul><p>좋은 달이에요.</p><p>사람 사이에 마찰이 생기기 쉬워요.</p>');
 const rt=require('./lib/reading-runtime')();
 try{
  rt.run('window.FortuneStoryConfig={enabled:false}');rt.set({...rt.fixture(40,7,'married'),hour:9});

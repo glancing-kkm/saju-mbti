@@ -3107,8 +3107,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 <script src="assets/premium-saju.js?v=7b49e15686fa"></script>
 <script src="assets/reading-stage.js?v=c31fde7874c7"></script>
 <script src="assets/report-access.js?v=d29a7133094b"></script>
-<script src="assets/ai-report.js?v=68f580112a3f"></script>
-<script src="assets/reading-voice.js?v=5855dd5ebd38"></script>
+<script src="assets/ai-report.js?v=7e27ee42dcbd"></script>
+<script src="assets/reading-voice.js?v=21b41c93dd01"></script>
 <link rel="stylesheet" href="assets/interpretation-story.css?v=b1e6c29e04c5">
 <script>window.FortuneStoryConfig=Object.assign({enabled:false,mode:'pilot'},window.FortuneStoryConfig||{});</script>
 <script src="assets/interpretation-engine.js?v=20238000efe0"></script>
@@ -12497,7 +12497,9 @@ function readingPeriodNarrative(saju,meta,domain,scope){
  // 장면 → 그달의 속도 → 할 일. 달과 점수는 줄 머리에 이미 보이므로 "○월의 갑오를 일간과 견줘 읽었어요", "계산 점수 N점은 … 구간" 같은 계산 설명은 쓰지 않는다
  const rel=f.rel&&f.rel.kind,adverse=['충','형','원진','자형','파','해'].includes(rel),i=(Number(f.branch)||0)%3; // 문장 변주는 달 번호가 아니라 그달 글자(지지)로 고른다
  const periodName=`${f.label} ${STEMKO[f.stem]}${BRCHKO[f.branch]}`;
- const periodBasis=f.tg===f.btg?`${periodName}에는 천간과 지지가 모두 ${plainTG(f.tg)}에 해당해요.`:f.front===f.back?`${periodName}에는 ${READING_AXIS[f.front]}이 천간과 지지에서 함께 나타나요.`:`${periodName}에서는 ${READING_AXIS[f.front]}과 ${READING_AXIS[f.back]}을 함께 살펴요.`;
+ // 같은 틀이 열두 달 내내 반복되면 기계가 쓴 글처럼 읽힌다. 문장 틀도 그달 글자(지지)로 세 가지 중에서 고른다.
+ const A=READING_AXIS[f.front],B=READING_AXIS[f.back];
+ const periodBasis=f.tg===f.btg?[`${periodName}에는 천간과 지지가 모두 ${plainTG(f.tg)}에 해당해요.`,`${periodName}에는 위아래 두 글자가 모두 ${plainTG(f.tg)} 쪽이에요.`,`${periodName}에는 두 글자 모두 ${plainTG(f.tg)}에 힘을 실어요.`][i]:f.front===f.back?[`${periodName}에는 ${A}이 천간과 지지에서 함께 나타나요.`,`${periodName}에는 ${A}이 두 겹으로 들어와요.`,`${periodName}에는 위아래 두 글자가 모두 ${A}을 키워요.`][i]:[`${periodName}에서는 ${A}과 ${B}을 함께 살펴요.`,`${periodName}에는 ${A}과 ${B}이 같이 움직여요.`,`${periodName}에는 ${A}이 앞에 서고 ${B}이 뒤를 받쳐요.`][i];
  const friction=adverse?(f.score>=75?['흐름은 좋지만 사람과 부딪히기 쉬우니 말은 한 박자 늦게 하세요.','진행이 순조로워도 서로 이해한 역할과 일정이 같은지 확인하세요.','좋은 흐름이지만 가까운 사람과 부딪힐 수 있어요. 큰 결정은 상의하고 정하세요.'][i]:['가까운 사이일수록 말을 아끼세요.','사람 사이에 마찰이 생기기 쉬워요. 감정이 올라오면 하루 뒤에 답하세요.','부딪히는 일이 생겨도 한발 물러서는 게 이기는 때예요.'][i]):'';
  return [lead,periodBasis,friction,action].filter(Boolean).join(' ');
 }

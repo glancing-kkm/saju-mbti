@@ -28,6 +28,9 @@ w.fetch=async(url,opts)=>{const payload=JSON.parse(opts.body),r=payload.meta.aiR
  // 독자 말: 자료 ID·영어·뜻이 안 잡히는 비유는 한 번 다시 쓰게 하고, 남은 자료 ID는 화면에서 지운다. 직업은 제목이 되지 않는다.
  const A=w.AIReport;assert(A.wordingIssues('말의 결이나 약속의 모양을 먼저 봅니다.').includes('vague_metaphor'));assert(A.wordingIssues('natal.relations에서 월주와 일주가 합을 이뤄요.').includes('internal_or_english_word'));assert(A.wordingIssues('일과 책임을 거쳐 손에 들어오는 흐름으로 읽힙니다.').length);assert.deepEqual(Array.from(A.wordingIssues('맡은 일을 해내고 받는 월급 같은 돈이 잘 맞아요.')),[]);
  assert.equal(A.readerText('natal.relations에서 월주와 일주가 합을 이뤄요.'),'월주와 일주가 합을 이뤄요.');
+ // 전문용어(§0-3): 십성·자리·관계 이름이 장 하나에 3종 이상이면 한 번 다시 쓰게 한다. 원국 안내 장은 사주판을 설명하므로 제외한다.
+ const jargon='원국에는 연주와 월주 사이의 충이 있고, 월지와 일지는 자형으로 연결돼 있어요. 편인 기운이 반복돼요.';assert(A.wordingIssues(jargon).includes('jargon'));assert(!A.wordingIssues(jargon,'chart').includes('jargon'));
+ assert(!A.wordingIssues('혼자 생각을 정리하는 성향이 태어난 달과 배우자 자리에 겹쳐 있어요. 대운은 10년마다 바뀌는 큰 흐름이에요.').includes('jargon'));
  const job={userStatements:{counsel:{answers:[{key:'occupation',value:'영업직'}]}}};assert(A.themeIssues({profile:{theme:'영업직 사주의 흐름과 선택 기준'}},job).length);assert(!A.themeIssues({profile:{theme:'정에 약하지만 선은 분명한 사람'}},job).length);
  // 신년운세: 입춘부터 절기로 나눈 12개 명리월과 예시 리포트의 장 순서.
  const ny=run("AIReport.sources('newyear',_saju,{..._meta,nyExtra:{y:2027}})");const m1=ny.ledger.find(x=>x.id==='mw.2027.1').value,m12=ny.ledger.find(x=>x.id==='mw.2027.12').value;
