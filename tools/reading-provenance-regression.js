@@ -51,7 +51,7 @@ vm.runInContext(fs.readFileSync('worker/saju-chat-worker.js','utf8').replace(/^i
  assert(payload.sajuContext.situation.includes('개발 5년 차'),'PDF가 쓰는 공통 상황에도 포함');
  run("_meta.counsel.answers[0].value='교사 2년 차'");assert.notEqual(run("aiReadingCacheKey('reading-deep','life','ko')"),key);
  const cats=run('Object.keys(COUNSEL_FIELDS)');assert(cats.length>=14);assert(!cats.includes('monthly')&&!cats.includes('daypick'));
- for(const cat of cats){w.cat=cat;run('renderCtxQuestion(window.cat)');assert(d.querySelector('#counselFields .counsel-step'));assert.equal(d.querySelectorAll('#counselFields [required]').length,run('COUNSEL_OCCUPATION_CATS').includes(cat)?1:0);assert(!d.querySelector('#counselFields [maxlength]'));assert(!d.querySelector('#counselFields details'));}
+ for(const cat of cats){w.cat=cat;run('renderCtxQuestion(window.cat)');assert(d.querySelector('#counselFields .counsel-step'));assert.equal(d.querySelectorAll('#counselFields [required]').length,(run('COUNSEL_OCCUPATION_CATS').includes(cat)||cat==='topic-love')?1:0);assert(!d.querySelector('#counselFields [maxlength]'));assert(!d.querySelector('#counselFields details'));}
  console.log('✓ 카테고리별 상담: 직업은 필요한 상품에서만 필수·다른 항목 선택, 생일/카테고리별 저장·복원·격리, AI/PDF 전달, 상담 수정 시 캐시 분리');
  for(const bad of ['2018년에 입사했을 거예요.','2024년에 결혼했어요.','그해 전역했죠.','맞았다면 앞으로의 미래도 믿으세요.']){w.bad=bad;assert.equal(run('readingProvenanceQuality(window.bad)'),false,bad);}
  for(const good of ['말씀하신 2024년 결혼을 기준으로 생활의 변화를 살펴볼게요.','그해 일지와 세운 지지가 합 관계를 이뤄요.','이직했다면 새 역할의 부담도 살펴보세요.']){w.good=good;assert(run('readingProvenanceQuality(window.good)'),good);}
