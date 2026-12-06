@@ -74,7 +74,8 @@
 #formWrap.input-chat .chat-dst-note{margin-top:10px}
 /* Room below the conversation so the current question can sit just above the phone keyboard.
    It stays fixed while typing: adding and removing it on every focus change made the page jump. */
-@media (pointer:coarse){#formWrap.input-chat:not(.chat-complete){padding-bottom:max(360px,50lvh)}}
+@media (pointer:coarse){#formWrap.input-chat:not(.chat-complete){padding-bottom:max(440px,50lvh)}}
+#formWrap.input-chat :is(input,select,textarea,.chat-composer){scroll-margin-top:88px;scroll-margin-bottom:72px}
 
 /* The question bubble replaces legacy headings in every chat step. */
 #formWrap.input-chat :is(.cat-extra-head,.required-note){display:none!important}

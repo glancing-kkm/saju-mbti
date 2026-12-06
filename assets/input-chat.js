@@ -94,9 +94,12 @@
   function paint(){if(!ready||!_wz.steps.length)return;const form=$('formWrap'),steps=_wz.steps;
     steps.forEach((step,i)=>step.forEach(fs=>{
       let prompt=fs.querySelector(':scope > .chat-question');if(!prompt){prompt=document.createElement('div');prompt.className='chat-question';prompt.innerHTML='<img alt="" width="42" height="42"><p tabindex="-1"></p>';fs.prepend(prompt);}
-      prompt.querySelector('img').src=character();prompt.querySelector('img').onerror=function(){this.onerror=null;this.src='/assets/art-v2/posters/life.webp';};prompt.querySelector('p').textContent=question(fs);
+      const img=prompt.querySelector('img'),art=character(),qText=question(fs),pEl=prompt.querySelector('p');
+      if(img.getAttribute('src')!==art){img.src=art;img.onerror=function(){this.onerror=null;this.src='/assets/art-v2/posters/life.webp';};}
+      if(pEl.textContent!==qText)pEl.textContent=qText;
       let reply=fs.querySelector(':scope > .chat-reply');if(!reply){reply=document.createElement('button');reply.type='button';reply.className='chat-reply';reply.innerHTML='<span></span><small>수정</small>';fs.append(reply);reply.addEventListener('click',()=>{editReturn={fs:_wz.steps[_wz.open][0],complete};complete=false;_wz.open=_wz.steps.findIndex(s=>s.includes(fs));wizardShow(null);reveal(60);});}
-      reply.querySelector('span').textContent=answer(fs);reply.setAttribute('aria-label',answer(fs)+' 수정');
+      const ans=answer(fs),replySpan=reply.querySelector('span');
+      if(replySpan.textContent!==ans){replySpan.textContent=ans;reply.setAttribute('aria-label',ans+' 수정');}
       const kind=wzStepKind([fs]);
       fs.dataset.chatKind=kind;
       if(kind==='gender'||kind==='partnerGender'){
@@ -163,7 +166,7 @@
   // Wait for the native keyboard/pan to settle, then expose the reply control, not the
   // whole question. A tall question can never fit above a keyboard; centering it again
   // hid the input and smooth-scroll animations kept fighting native focus scrolling.
-  const vv=window.visualViewport;let revealTimer=0;
+  const vv=window.visualViewport;let revealTimer=0,selfScrolling=false,selfScrollTimer=0;
   function focusedInput(){const a=document.activeElement;return a&&$('formWrap')?.contains(a)&&a.matches('input:not([type=checkbox]):not([type=hidden]),textarea,select')?a:null;}
   function reveal(delay){const editing=focusedInput();clearTimeout(revealTimer);revealTimer=setTimeout(()=>{
     if(editing&&!focusedInput())return;
@@ -172,17 +175,35 @@
     const active=focusedInput(),target=active?(active.closest('.chat-composer')||active):step;
     const top=vv?vv.offsetTop:0;let bottom=top+(vv?vv.height:innerHeight);
     const dock=document.querySelector('.nh-dock');if(dock&&getComputedStyle(dock).position==='fixed'&&getComputedStyle(dock).display!=='none'){const d=dock.getBoundingClientRect().top;if(d>top&&d<bottom)bottom=d;}
-    const bar=form.querySelector('.chat-progress'),minTop=top+(bar?bar.offsetHeight:0)+12,r=target.getBoundingClientRect();
+    const bar=form.querySelector('.chat-progress'),barRect=bar?bar.getBoundingClientRect():null;
+    const barCover=barRect&&barRect.height>0&&barRect.bottom>top&&barRect.top<top+barRect.height+4?barRect.bottom:top;
+    const minTop=barCover+12,visH=Math.max(0,bottom-top);
+    const clearance=active?Math.min(64,Math.max(36,Math.round(visH*0.14))):20;
+    const safeBottom=Math.max(minTop+24,bottom-clearance);
+    const r=target.getBoundingClientRect();
     let delta=0;
-    if(r.bottom>bottom-20)delta=r.bottom-(bottom-20);
-    else if(r.top<minTop)delta=r.top-minTop;
-    // Prefer the actual input when a multi-field composer itself exceeds the visible area.
-    if(active&&r.height>bottom-20-minTop){const a=active.getBoundingClientRect();delta=a.bottom>bottom-20?a.bottom-(bottom-20):a.top<minTop?a.top-minTop:0;}
-    if(Math.abs(delta)>4)window.scrollBy({top:delta,behavior:'instant'});
+    if(r.height<=safeBottom-minTop){
+      if(r.bottom>safeBottom)delta=r.bottom-safeBottom;
+      else if(r.top<minTop)delta=r.top-minTop;
+    }else{
+      // Prefer the actual input when a multi-field composer itself exceeds the visible area.
+      const a=active?active.getBoundingClientRect():r;
+      if(a.height<=safeBottom-minTop){
+        if(a.bottom>safeBottom)delta=a.bottom-safeBottom;
+        else if(a.top<minTop)delta=a.top-minTop;
+      }else{
+        if(a.bottom>safeBottom&&a.top>minTop)delta=Math.min(a.bottom-safeBottom,a.top-minTop);
+        else if(a.bottom<minTop+40){const maxDown=safeBottom-a.bottom;delta=Math.max(a.top-minTop,-maxDown);}
+      }
+    }
+    if(Math.abs(delta)>4){selfScrolling=true;clearTimeout(selfScrollTimer);selfScrollTimer=setTimeout(()=>{selfScrolling=false;},40);window.scrollBy({top:delta,behavior:'instant'});}
   },delay||0);}
   // iOS also pans the visual viewport without resizing it. Recheck only while editing;
   // keyboard dismissal must not pull an already visible question back up the screen.
-  if(vv)['resize','scroll'].forEach(event=>vv.addEventListener(event,()=>{if(ready&&focusedInput())reveal(240);}));
+  if(vv){
+    vv.addEventListener('resize',()=>{if(ready&&focusedInput())reveal(240);});
+    vv.addEventListener('scroll',()=>{if(ready&&focusedInput()&&!selfScrolling)reveal(240);});
+  }
   document.addEventListener('focusin',()=>{if(ready&&focusedInput())reveal(320);});
   window.InputChat={next,refresh:paint};
 })();

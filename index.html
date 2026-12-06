@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-visual">
 
 <!-- Google AdSense -->
 <meta name="google-adsense-account" content="ca-pub-9194151925851653">
@@ -2166,7 +2166,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 <link rel="stylesheet" href="/assets/journey.css">
 <link rel="stylesheet" href="/assets/night.css?v=d8cafa824d32">
 <link rel="stylesheet" href="/assets/reading-flow.css?v=0c8dec8e8a52">
-<link rel="stylesheet" href="assets/input-chat.css?v=c1df1eab2e61">
+<link rel="stylesheet" href="assets/input-chat.css?v=5794d0f8daf5">
 </head>
 <body>
 <div id="app">
@@ -20253,8 +20253,24 @@ async function chatAsk(){
 }
 
 function chatAutoresize(el){
-  el.style.height='42px';
-  el.style.height=Math.min(90,el.scrollHeight)+'px';
+  if(!el)return;
+  const minH=42,maxH=90,val=el.value||'',lines=val.split('\n').length;
+  const prevLen=Number(el.dataset.prevLen||0),prevLines=Number(el.dataset.prevLines||1);
+  el.dataset.prevLen=String(val.length);
+  el.dataset.prevLines=String(lines);
+  if(!val){
+    if(el.style.height!==minH+'px')el.style.height=minH+'px';
+    return;
+  }
+  const curH=parseFloat(el.style.height)||el.clientHeight||minH;
+  if(val.length<prevLen||lines<prevLines){
+    el.style.height=minH+'px';
+    const nextH=Math.max(minH,Math.min(maxH,el.scrollHeight));
+    el.style.height=nextH+'px';
+  }else if(el.scrollHeight>el.clientHeight+1){
+    const nextH=Math.max(minH,Math.min(maxH,el.scrollHeight));
+    if(Math.abs(nextH-curH)>1)el.style.height=nextH+'px';
+  }
 }
 
 // 캐릭터 상담 — 즉문즉답(qna)에서만 고를 수 있다. 서버에는 키만 보내고 말투는 서버가 정한다.
@@ -25568,26 +25584,107 @@ if(typeof ReadingVoice==='object')ReadingVoice.install(window,["renderMBTI","ren
 </script>
 <script src="assets/astrology.js?v=f785a027ec8c">
 </script>
-<style>html.kb-open body{padding-bottom:60vh}</style>
+<style>
+input,select,textarea,[contenteditable]{scroll-margin-top:88px;scroll-margin-bottom:84px}
+html.kb-open body{padding-bottom:max(440px,60lvh)}
+html.kb-open :is(.nh-dock,.ni-dock,.lk-bar){opacity:0;pointer-events:none;position:static}
+html.kb-open .chat-card.qna-chat-room{height:min(720px,max(240px,calc(var(--vv-h,100dvh) - 24px)))!important}
+html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
+</style>
 <script>
-// 휴대폰 키보드가 입력 칸을 가리지 않게 한다. 아이폰은 키보드가 올라와도 화면 크기가 그대로라
-// 페이지가 짧으면 칸을 올릴 여유가 없다. 입력 중에만 아래 여백을 붙이고, 보이는 화면 위쪽 1/3 지점으로 칸을 올린다.
+// 휴대폰 키보드가 입력 칸을 가리지 않게 한다. 아이폰·안드로이드 모두 visualViewport를 기준으로
+// 입력 칸이 키보드(추천어·도구 모음 포함) 위로 올라오게 하고, 타이핑 중 불필요한 스크롤 충돌을 막는다.
 // 채팅형 출생정보 입력은 assets/input-chat.js의 reveal()이 혼자 화면을 옮긴다(두 곳이 함께 움직이면 화면이 오르내린다).
 (function(){
   const vv=window.visualViewport;
-  if(!vv||!window.matchMedia||!matchMedia('(pointer:coarse)').matches)return;
-  let target=null,timer=0;
+  if(!vv)return;
+  const isTouch=()=>((window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window&&navigator.maxTouchPoints>0)||(vv.height<window.innerHeight-100));
+  let target=null,timer=0,blurTimer=0,selfScrolling=false,selfScrollTimer=0;
   const typing=el=>!!el&&!el.closest('#formWrap.input-chat')&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|hidden|range|color|file|image)$/i.test(el.type)));
-  const lift=()=>{
-    if(!target||!document.contains(target))return;
-    const r=target.getBoundingClientRect(),top=vv.offsetTop,h=vv.height;
-    if(r.top<top+12||r.bottom>top+h-24)window.scrollBy({top:r.top-(top+h*0.3),behavior:'smooth'});
+  const syncVars=()=>{
+    document.documentElement.style.setProperty('--vv-h',Math.round(vv.height)+'px');
   };
-  document.addEventListener('focusin',e=>{if(!typing(e.target))return;target=e.target;document.documentElement.classList.add('kb-open');clearTimeout(timer);timer=setTimeout(lift,320);});
-  document.addEventListener('focusout',()=>{setTimeout(()=>{if(!typing(document.activeElement)){target=null;document.documentElement.classList.remove('kb-open');}},180);});
-  vv.addEventListener('resize',()=>{if(target){clearTimeout(timer);timer=setTimeout(lift,80);}});
+  const scrollParentOf=el=>{
+    for(let p=el.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
+      const st=getComputedStyle(p);
+      if(/(auto|scroll)/.test(st.overflowY)&&p.scrollHeight>p.clientHeight+4)return p;
+    }
+    return null;
+  };
+  const lift=()=>{
+    if(!target||!document.contains(target)||document.activeElement!==target)return;
+    if(!isTouch())return;
+    syncVars();
+    const box=target.closest('.chat-input-row')||target;
+    const top=vv.offsetTop,bottom=top+vv.height;
+    let minTop=top+16;
+    const sticky=document.querySelector('#view-result .qna-room .menu-back, #view-result .tabs');
+    if(sticky&&sticky.offsetParent){
+      const sr=sticky.getBoundingClientRect();
+      if(sr.height>0&&sr.bottom>top&&sr.top<top+sr.height+4)minTop=Math.max(minTop,sr.bottom+12);
+    }
+    const clearance=Math.min(68,Math.max(40,Math.round(vv.height*0.14)));
+    const safeBottom=Math.max(minTop+24,bottom-clearance);
+    const scroller=scrollParentOf(box);
+    if(scroller){
+      const sr=scroller.getBoundingClientRect(),r=box.getBoundingClientRect();
+      const sTop=Math.max(minTop,sr.top+8),sBottom=Math.min(safeBottom,sr.bottom-8);
+      if(r.bottom>sBottom)scroller.scrollTop+=r.bottom-sBottom;
+      else if(r.top<sTop&&r.bottom+(sTop-r.top)<=sBottom)scroller.scrollTop-=sTop-r.top;
+      return;
+    }
+    const r=box.getBoundingClientRect();
+    let delta=0;
+    if(r.height<=safeBottom-minTop){
+      if(r.bottom>safeBottom)delta=r.bottom-safeBottom;
+      else if(r.top<minTop)delta=r.top-minTop;
+    }else{
+      if(r.bottom>safeBottom&&r.top>minTop)delta=Math.min(r.bottom-safeBottom,r.top-minTop);
+      else if(r.bottom<minTop+40){
+        const maxDown=safeBottom-r.bottom;
+        delta=Math.max(r.top-minTop,-maxDown);
+      }
+    }
+    if(Math.abs(delta)>4){
+      selfScrolling=true;clearTimeout(selfScrollTimer);selfScrollTimer=setTimeout(()=>{selfScrolling=false;},40);
+      window.scrollBy({top:delta,behavior:'instant'});
+    }
+  };
+  const schedule=delay=>{clearTimeout(timer);timer=setTimeout(lift,delay);};
+  document.addEventListener('focusin',e=>{
+    if(!typing(e.target)||!isTouch())return;
+    clearTimeout(blurTimer);
+    target=e.target;
+    syncVars();
+    document.documentElement.classList.add('kb-open');
+    if(target.id==='chatInput'){
+      const log=document.getElementById('chatLog');
+      if(log)log.scrollTop=log.scrollHeight;
+    }
+    schedule(300);
+  });
+  document.addEventListener('focusout',()=>{
+    clearTimeout(blurTimer);
+    blurTimer=setTimeout(()=>{
+      if(!typing(document.activeElement)){
+        target=null;
+        clearTimeout(timer);
+        document.documentElement.classList.remove('kb-open');
+        document.documentElement.style.removeProperty('--vv-h');
+      }
+    },220);
+  });
+  document.addEventListener('input',e=>{
+    if(e.target!==target||!isTouch())return;
+    const box=target.closest('.chat-input-row')||target;
+    const r=box.getBoundingClientRect();
+    const safeBottom=vv.offsetTop+vv.height-Math.min(68,Math.max(40,Math.round(vv.height*0.14)));
+    if(r.bottom>safeBottom)schedule(60);
+  });
+  vv.addEventListener('resize',()=>{if(target&&isTouch()){syncVars();schedule(140);}});
+  vv.addEventListener('scroll',()=>{if(target&&isTouch()&&!selfScrolling)schedule(180);});
 })();
 </script>
-<script src="assets/input-chat.js?v=2210ad47b85c"></script>
+<script src="assets/input-chat.js?v=48a3f04b0fc0"></script>
 </body>
 </html>
