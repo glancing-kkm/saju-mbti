@@ -2166,7 +2166,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 <link rel="stylesheet" href="/assets/journey.css">
 <link rel="stylesheet" href="/assets/night.css?v=d8cafa824d32">
 <link rel="stylesheet" href="/assets/reading-flow.css?v=0c8dec8e8a52">
-<link rel="stylesheet" href="assets/input-chat.css?v=5794d0f8daf5">
+<link rel="stylesheet" href="assets/input-chat.css?v=36bf7ccafed6">
 </head>
 <body>
 <div id="app">
@@ -25585,24 +25585,31 @@ if(typeof ReadingVoice==='object')ReadingVoice.install(window,["renderMBTI","ren
 <script src="assets/astrology.js?v=f785a027ec8c">
 </script>
 <style>
-input,select,textarea,[contenteditable]{scroll-margin-top:88px;scroll-margin-bottom:84px}
-html.kb-open body{padding-bottom:max(440px,60lvh)}
-html.kb-open :is(.nh-dock,.ni-dock,.lk-bar){opacity:0;pointer-events:none;position:static}
-html.kb-open .chat-card.qna-chat-room{height:min(720px,max(240px,calc(var(--vv-h,100dvh) - 24px)))!important}
-html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
+input,select,textarea,[contenteditable]{scroll-margin-top:88px;scroll-margin-bottom:120px}
+html.kb-open body{padding-bottom:max(600px,75lvh)}
+html.kb-open #app :is(.nh-dock,.ni-dock,.lk-bar),html.kb-open .nh-dock,html.kb-open .ni-dock,html.kb-open .lk-bar,html.kb-open .lock-wrap-after-teaser .teaser-pay-btn{display:none!important}
+html.kb-open .chat-card.qna-chat-room{height:min(720px,max(200px,calc(var(--vv-h,100dvh) - var(--kb-gap,104px) - 12px)))!important}
+html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - var(--kb-gap,104px))!important}
 </style>
 <script>
-// 휴대폰 키보드가 입력 칸을 가리지 않게 한다. 아이폰·안드로이드 모두 visualViewport를 기준으로
-// 입력 칸이 키보드(추천어·도구 모음 포함) 위로 올라오게 하고, 타이핑 중 불필요한 스크롤 충돌을 막는다.
+// 휴대폰 키보드가 입력 칸을 가리지 않게 한다. 아이폰 사파리는 키보드 위에 추천어·완료 바·자동완성 바가
+// 추가로 올라오므로 visualViewport 아래쪽 여유를 넉넉히 띄우고, 타이핑 중 불필요한 스크롤 충돌을 막는다.
 // 채팅형 출생정보 입력은 assets/input-chat.js의 reveal()이 혼자 화면을 옮긴다(두 곳이 함께 움직이면 화면이 오르내린다).
 (function(){
   const vv=window.visualViewport;
   if(!vv)return;
   const isTouch=()=>((window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window&&navigator.maxTouchPoints>0)||(vv.height<window.innerHeight-100));
+  const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   let target=null,timer=0,blurTimer=0,selfScrolling=false,selfScrollTimer=0;
   const typing=el=>!!el&&!el.closest('#formWrap.input-chat')&&(el.tagName==='TEXTAREA'||el.isContentEditable||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|reset|hidden|range|color|file|image)$/i.test(el.type)));
-  const syncVars=()=>{
+  const calcClearance=(visH,avail,refH)=>{
+    const desired=isIOS()?Math.min(132,Math.max(104,Math.round(visH*0.30))):Math.min(84,Math.max(48,Math.round(visH*0.18)));
+    const maxClear=Math.max(28,avail-Math.min(refH,Math.max(0,avail-28))-12);
+    return Math.min(desired,maxClear);
+  };
+  const syncVars=(gap)=>{
     document.documentElement.style.setProperty('--vv-h',Math.round(vv.height)+'px');
+    document.documentElement.style.setProperty('--kb-gap',(gap!=null?gap:(isIOS()?104:56))+'px');
   };
   const scrollParentOf=el=>{
     for(let p=el.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
@@ -25614,7 +25621,6 @@ html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
   const lift=()=>{
     if(!target||!document.contains(target)||document.activeElement!==target)return;
     if(!isTouch())return;
-    syncVars();
     const box=target.closest('.chat-input-row')||target;
     const top=vv.offsetTop,bottom=top+vv.height;
     let minTop=top+16;
@@ -25623,17 +25629,18 @@ html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
       const sr=sticky.getBoundingClientRect();
       if(sr.height>0&&sr.bottom>top&&sr.top<top+sr.height+4)minTop=Math.max(minTop,sr.bottom+12);
     }
-    const clearance=Math.min(68,Math.max(40,Math.round(vv.height*0.14)));
+    const r=box.getBoundingClientRect();
+    const clearance=calcClearance(vv.height,Math.max(0,bottom-minTop),r.height);
+    syncVars(clearance);
     const safeBottom=Math.max(minTop+24,bottom-clearance);
     const scroller=scrollParentOf(box);
     if(scroller){
-      const sr=scroller.getBoundingClientRect(),r=box.getBoundingClientRect();
+      const sr=scroller.getBoundingClientRect();
       const sTop=Math.max(minTop,sr.top+8),sBottom=Math.min(safeBottom,sr.bottom-8);
       if(r.bottom>sBottom)scroller.scrollTop+=r.bottom-sBottom;
       else if(r.top<sTop&&r.bottom+(sTop-r.top)<=sBottom)scroller.scrollTop-=sTop-r.top;
       return;
     }
-    const r=box.getBoundingClientRect();
     let delta=0;
     if(r.height<=safeBottom-minTop){
       if(r.bottom>safeBottom)delta=r.bottom-safeBottom;
@@ -25671,6 +25678,7 @@ html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
         clearTimeout(timer);
         document.documentElement.classList.remove('kb-open');
         document.documentElement.style.removeProperty('--vv-h');
+        document.documentElement.style.removeProperty('--kb-gap');
       }
     },220);
   });
@@ -25678,13 +25686,14 @@ html.kb-open .rp-ask-box{max-height:calc(var(--vv-h,88vh) - 24px)!important}
     if(e.target!==target||!isTouch())return;
     const box=target.closest('.chat-input-row')||target;
     const r=box.getBoundingClientRect();
-    const safeBottom=vv.offsetTop+vv.height-Math.min(68,Math.max(40,Math.round(vv.height*0.14)));
+    const clearance=calcClearance(vv.height,Math.max(0,vv.height-16),r.height);
+    const safeBottom=vv.offsetTop+vv.height-clearance;
     if(r.bottom>safeBottom)schedule(60);
   });
   vv.addEventListener('resize',()=>{if(target&&isTouch()){syncVars();schedule(140);}});
   vv.addEventListener('scroll',()=>{if(target&&isTouch()&&!selfScrolling)schedule(180);});
 })();
 </script>
-<script src="assets/input-chat.js?v=48a3f04b0fc0"></script>
+<script src="assets/input-chat.js?v=c8dab6d5d733"></script>
 </body>
 </html>

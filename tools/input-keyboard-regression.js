@@ -82,5 +82,19 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  globalTa.blur();
  await wait(260);
  assert(!d.documentElement.classList.contains('kb-open'),'kb-open removed after blur');
+
+ // iPhone Safari leaves extra accessory/suggestion bar space above the keyboard.
+ Object.defineProperty(w.navigator,'userAgent',{value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',configurable:true});
+ const iosInput=d.createElement('input');iosInput.type='text';d.body.appendChild(iosInput);
+ let iosScroll=0;const iosCalls=[];
+ w.scrollBy=options=>{iosCalls.push(options);iosScroll+=options.top;};
+ viewport.height=360;viewport.offsetTop=0;
+ iosInput.getBoundingClientRect=()=>({top:270-iosScroll,bottom:314-iosScroll,height:44});
+ iosInput.focus();
+ await wait(340);
+ assert.equal(iosCalls.length,1,'iOS lifts input above keyboard + Safari accessory bar');
+ assert(iosInput.getBoundingClientRect().bottom<=viewport.height-100,'iOS input clears keyboard and Safari bar by >=100px');
+ iosInput.blur();
+ await wait(260);
  console.log('Keyboard checks passed: settle resize bursts, keep composer visible, handle Safari pan, avoid repeated scrolling and dismissal jumps.');
 }finally{rt.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -167,6 +167,7 @@
   // whole question. A tall question can never fit above a keyboard; centering it again
   // hid the input and smooth-scroll animations kept fighting native focus scrolling.
   const vv=window.visualViewport;let revealTimer=0,selfScrolling=false,selfScrollTimer=0;
+  const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   function focusedInput(){const a=document.activeElement;return a&&$('formWrap')?.contains(a)&&a.matches('input:not([type=checkbox]):not([type=hidden]),textarea,select')?a:null;}
   function reveal(delay){const editing=focusedInput();clearTimeout(revealTimer);revealTimer=setTimeout(()=>{
     if(editing&&!focusedInput())return;
@@ -177,23 +178,26 @@
     const dock=document.querySelector('.nh-dock');if(dock&&getComputedStyle(dock).position==='fixed'&&getComputedStyle(dock).display!=='none'){const d=dock.getBoundingClientRect().top;if(d>top&&d<bottom)bottom=d;}
     const bar=form.querySelector('.chat-progress'),barRect=bar?bar.getBoundingClientRect():null;
     const barCover=barRect&&barRect.height>0&&barRect.bottom>top&&barRect.top<top+barRect.height+4?barRect.bottom:top;
-    const minTop=barCover+12,visH=Math.max(0,bottom-top);
-    const clearance=active?Math.min(64,Math.max(36,Math.round(visH*0.14))):20;
+    const minTop=barCover+12,visH=Math.max(0,bottom-top),r=target.getBoundingClientRect();
+    const aRect=active?active.getBoundingClientRect():r;
+    const ios=isIOS(),avail=Math.max(0,bottom-minTop);
+    const desired=active?(ios?Math.min(132,Math.max(104,Math.round(visH*0.30))):Math.min(84,Math.max(48,Math.round(visH*0.18)))):20;
+    const refH=Math.min(r.height,aRect.height||r.height);
+    const maxClear=active?Math.max(28,avail-Math.min(refH,Math.max(0,avail-28))-12):20;
+    const clearance=active?Math.min(desired,maxClear):20;
     const safeBottom=Math.max(minTop+24,bottom-clearance);
-    const r=target.getBoundingClientRect();
     let delta=0;
     if(r.height<=safeBottom-minTop){
       if(r.bottom>safeBottom)delta=r.bottom-safeBottom;
       else if(r.top<minTop)delta=r.top-minTop;
     }else{
       // Prefer the actual input when a multi-field composer itself exceeds the visible area.
-      const a=active?active.getBoundingClientRect():r;
-      if(a.height<=safeBottom-minTop){
-        if(a.bottom>safeBottom)delta=a.bottom-safeBottom;
-        else if(a.top<minTop)delta=a.top-minTop;
+      if(aRect.height<=safeBottom-minTop){
+        if(aRect.bottom>safeBottom)delta=aRect.bottom-safeBottom;
+        else if(aRect.top<minTop)delta=aRect.top-minTop;
       }else{
-        if(a.bottom>safeBottom&&a.top>minTop)delta=Math.min(a.bottom-safeBottom,a.top-minTop);
-        else if(a.bottom<minTop+40){const maxDown=safeBottom-a.bottom;delta=Math.max(a.top-minTop,-maxDown);}
+        if(aRect.bottom>safeBottom&&aRect.top>minTop)delta=Math.min(aRect.bottom-safeBottom,aRect.top-minTop);
+        else if(aRect.bottom<minTop+40){const maxDown=safeBottom-aRect.bottom;delta=Math.max(aRect.top-minTop,-maxDown);}
       }
     }
     if(Math.abs(delta)>4){selfScrolling=true;clearTimeout(selfScrollTimer);selfScrollTimer=setTimeout(()=>{selfScrolling=false;},40);window.scrollBy({top:delta,behavior:'instant'});}
